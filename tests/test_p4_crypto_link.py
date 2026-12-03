@@ -25,6 +25,10 @@ class CryptoLink(unittest.TestCase):
     def test_all_required_owners_match_live_elf_symbols(self):
         self.assertEqual(len(checker.verify_map(self.map,self.functions)),8)
 
+    def test_windows_backslash_paths_in_map_are_accepted(self):
+        win_map=self.map.replace('/','\\')
+        self.assertEqual(len(checker.verify_map(win_map,self.functions)),8)
+
     def test_stock_members_are_rejected_even_when_discarded(self):
         for old in ('ecc.c.obj','ecc_dh.c.obj','ecc_dsa.c.obj','esp_tinycrypt_port.c.obj'):
             with self.assertRaisesRegex(ValueError,'Stock TinyCrypt'):

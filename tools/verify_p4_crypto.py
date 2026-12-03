@@ -58,11 +58,12 @@ def verify_map(text, functions):
         address, _, owner = matches[0]
         if functions.get(symbol) != address:
             raise ValueError('ELF/map function address mismatch: ' + symbol)
+        normalized = owner.replace('\\', '/')
         expected = '/sketch/src/p4_tinycrypt/' + object_name
         if object_name == 'native':
-            if not owner.endswith('/libbt.a(ble_sm_alg.c.obj)'):
+            if not normalized.endswith('/libbt.a(ble_sm_alg.c.obj)'):
                 raise ValueError('NimBLE DHKey adapter was replaced')
-        elif not owner.endswith(expected):
+        elif not normalized.endswith(expected):
             raise ValueError('Wrong TinyCrypt owner for ' + symbol + ': ' + owner)
         owners[symbol] = {'address': hex(address), 'owner': owner}
     return owners

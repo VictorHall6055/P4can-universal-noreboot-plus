@@ -2669,6 +2669,25 @@ static void httpS3xyResetAllBluetooth() {
 
 static void httpS3xyScan() {
   if (!httpS3xyRequireBluetooth()) return;
+  bool cryptoBlocked = false;
+  char cryptoError[sizeof(s3xyDiscoveryError)] = "";
+  portENTER_CRITICAL(&s3xyMux);
+  cryptoBlocked = s3xyCryptoChecked && !s3xyCryptoReady;
+  if (cryptoBlocked) {
+    strncpy(cryptoError, s3xyDiscoveryError, sizeof(cryptoError) - 1);
+    cryptoError[sizeof(cryptoError) - 1] = '\0';
+  }
+  portEXIT_CRITICAL(&s3xyMux);
+  if (cryptoBlocked) {
+    String s;
+    s.reserve(128);
+    JsonWriterArduino jw(s);
+    jw.boolean("ok", false);
+    jw.string("error", cryptoError[0] ? cryptoError : "P4 BLE crypto self-test failed; pairing blocked");
+    jw.finish();
+    server.send(503, "application/json", s);
+    return;
+  }
   if (!s3xyBleInitialized && s3xyRegisteredCount() == 0) {
     // Mapper task initializes BLE when it consumes the command.
   }

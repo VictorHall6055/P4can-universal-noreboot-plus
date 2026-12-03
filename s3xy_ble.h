@@ -1922,6 +1922,7 @@ static void s3xyDiscoveryScan() {
 
   s3xyLogPush(S3XY_LOG_INFO, "discovery scan started");
   BLEScan *scan = BLEDevice::getScan();
+  scan->setActiveScan(true);
   scan->clearResults();
   const uint32_t started = millis();
   // Keep all BLE operations mapper-owned. A selected candidate need not wait
