@@ -38,6 +38,7 @@ static void reset(){
  p4NetworkPhase=P4_NET_NOT_STARTED;
 }
 int main(){
+ assert(!p4Wifi6Cfg);
  reset();assert(!p4NetworkAllowsBle());assert(p4NetworkPrepare());
  assert(p4NetworkStartAp("saved-network","saved-password"));
  const std::vector<std::string> sequence={"boot-input","pins","mode","host-version","c6-version","address","ap"};

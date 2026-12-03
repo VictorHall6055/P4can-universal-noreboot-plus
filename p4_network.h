@@ -36,7 +36,7 @@ static constexpr uint8_t p4WifiDefaultBand = P4_WIFI_BAND_2G;
 #endif
 static uint8_t p4WifiBandCfg = p4WifiDefaultBand;
 static uint16_t p4WifiApChanCfg = 0; // 0 = 自动（C5 默认 ch36 / C6 默认 ch1）
-static bool p4Wifi6Cfg = true;       // 802.11ax Wi-Fi 6
+static bool p4Wifi6Cfg = false;      // 802.11ax Wi-Fi 6 默认关闭以保证手机/车机 WPA2 握手兼容
 static uint8_t p4WifiApIpModeCfg = P4_WIFI_AP_IP_DEFAULT;
 static int32_t p4WifiLastBandErr = 0;
 static int32_t p4WifiLastProtoErr = 0;
@@ -91,13 +91,13 @@ static void p4WifiRadioLoad() {
   p4WifiRadioLoaded = true;
   p4WifiBandCfg = p4WifiDefaultBand;
   p4WifiApChanCfg = 0;
-  p4Wifi6Cfg = true;
+  p4Wifi6Cfg = false;
   p4WifiApIpModeCfg = P4_WIFI_AP_IP_DEFAULT;
   Preferences p;
   if (p.begin("wifiap", true)) {
     uint8_t bm = p.getUChar("band_mode", p4WifiDefaultBand);
     uint16_t ch = p.getUShort("ap_chan", 0);
-    bool ax = p.getBool("wifi6", true);
+    bool ax = p.getBool("wifi6", false);
     uint8_t ipm = p.getUChar("ap_ip_mode", P4_WIFI_AP_IP_DEFAULT);
     p.end();
     if (!p4WifiSupports5g || bm > P4_WIFI_BAND_5G) bm = p4WifiSupports5g ? bm : P4_WIFI_BAND_2G;
@@ -141,7 +141,8 @@ static void p4WifiApplyRadioSettings() {
   else if (p4WifiBandCfg == P4_WIFI_BAND_5G) bm = WIFI_BAND_MODE_5G_ONLY;
   p4WifiLastBandErr = (int32_t)esp_wifi_set_band_mode(bm);
 #else
-  p4WifiLastBandErr = (int32_t)esp_wifi_set_band_mode(WIFI_BAND_MODE_2G_ONLY);
+  // ESP32-C6 仅支持 2.4 GHz，跳过多余的 esp_wifi_set_band_mode() 调用。
+  p4WifiLastBandErr = 0;
 #endif
   wifi_protocols_t protos = {};
   const uint16_t p2 = WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G | WIFI_PROTOCOL_11N |
@@ -255,7 +256,13 @@ static bool p4NetworkBeginWifi() {
 static bool p4NetworkStartAp(const char *ssid, const char *password) {
   if (!p4NetworkBeginWifi()) return false;
 #ifdef ARDUINO
-  p4WifiApplyRadioSettings();
+  p4WifiRadioLoad();
+#ifdef P4CAN_HOSTED_C5
+  wifi_band_mode_t bm = WIFI_BAND_MODE_2G_ONLY;
+  if (p4WifiBandCfg == P4_WIFI_BAND_AUTO) bm = WIFI_BAND_MODE_AUTO;
+  else if (p4WifiBandCfg == P4_WIFI_BAND_5G) bm = WIFI_BAND_MODE_5G_ONLY;
+  p4WifiLastBandErr = (int32_t)esp_wifi_set_band_mode(bm);
+#endif
   const int ch = p4WifiEffectiveChannel();
   const IPAddress apIp = p4WifiApIp();
   const IPAddress apLease = p4WifiApLeaseStart();
@@ -271,6 +278,7 @@ static bool p4NetworkStartAp(const char *ssid, const char *password) {
     apOk = WiFi.softAP(ssid, password, 1);
   }
   if (!apOk) { p4NetworkPhase = P4_NET_AP_FAILED; return false; }
+  p4WifiApplyRadioSettings();
   p4NetworkApConfigEpoch++;
 #else
   if (!WiFi.softAPConfig(IPAddress(192,168,4,1), IPAddress(192,168,4,1), IPAddress(255,255,255,0))) {
